@@ -66,7 +66,7 @@
 要求 **Node.js >= 22.12**。
 
 ```bash
-git clone https://github.com/<your-account>/gesture-particles.git
+git clone https://github.com/mushroom-max/gesture-particles.git
 cd gesture-particles
 npm ci
 npm run dev
