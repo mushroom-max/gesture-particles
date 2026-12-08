@@ -1,7 +1,7 @@
 {
   "name": "gesture-particles",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A browser-based hand-gesture particle experience in three Eastern acts, built with Three.js and MediaPipe.",
   "license": "MIT",
   "keywords": [

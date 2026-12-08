@@ -6,7 +6,6 @@ import {
   Group,
   Points,
   ShaderMaterial,
-  Vector3,
 } from 'three';
 import { createRandom, randomRange } from '../seededRandom';
 import noise from '../shaders/noise.glsl?raw';
@@ -38,18 +37,6 @@ export class GiantSwordLayer implements ParticleLayer {
   private active = false;
   private elapsed = 0;
   private impacted = false;
-
-  /**
-   * 静止时留在远景的“剑碑”：让首屏和剑阵有一个明确的视觉锚点，
-   * 前推时真正的巨剑再从这里长出来。用很低的透明度避免抢戏。
-   */
-  private idleReveal = 0;
-  private idleOpacity = 0;
-  private idleScale = 0.52;
-  private idleRotation = -0.5;
-  private readonly idlePosition = new Vector3(0.72, -1.25, -2.3);
-  private idleAlpha = 0;
-  private idleCooldown = 0;
 
   constructor(
     pixelRatio: number,
@@ -184,23 +171,6 @@ export class GiantSwordLayer implements ParticleLayer {
     this.object.visible = false;
   }
 
-  setIdleMonument(
-    reveal: number,
-    opacity: number,
-    position?: Vector3,
-    scale = 0.52,
-    rotation = -0.5,
-  ): void {
-    this.idleReveal = clamp(reveal, 0, 1);
-    this.idleOpacity = clamp(opacity, 0, 1);
-    this.idleScale = scale;
-    this.idleRotation = rotation;
-
-    if (position) {
-      this.idlePosition.copy(position);
-    }
-  }
-
   trigger(): void {
     // 斩击中的短暂连推不重复触发，避免剑影叠在一起。
     if (this.active && this.elapsed < GIANT_DURATION * 0.55) {
@@ -210,8 +180,6 @@ export class GiantSwordLayer implements ParticleLayer {
     this.active = true;
     this.elapsed = 0;
     this.impacted = false;
-    this.idleAlpha = 0;
-    this.idleCooldown = 1.8;
     this.object.visible = true;
     this.swordPoints.visible = true;
   }
@@ -221,39 +189,11 @@ export class GiantSwordLayer implements ParticleLayer {
     this.ringMaterial.uniforms.uTime.value = context.time;
 
     if (!this.active) {
+      this.swordMaterial.uniforms.uOpacity.value = 0;
       this.ringMaterial.uniforms.uOpacity.value = 0;
+      this.swordPoints.visible = false;
       this.ringPoints.visible = false;
-
-      if (this.idleReveal <= 0) {
-        this.swordMaterial.uniforms.uOpacity.value = 0;
-        this.swordPoints.visible = false;
-        this.object.visible = false;
-        return;
-      }
-
-      this.idleCooldown = Math.max(0, this.idleCooldown - context.delta);
-      const targetAlpha =
-        this.idleCooldown <= 0 ? this.idleOpacity : 0;
-      this.idleAlpha +=
-        (targetAlpha - this.idleAlpha) *
-        (1 - Math.exp(-context.delta / 0.7));
-
-      if (this.idleAlpha < 0.002) {
-        this.swordMaterial.uniforms.uOpacity.value = 0;
-        this.swordPoints.visible = false;
-        this.object.visible = false;
-        return;
-      }
-
-      this.swordMaterial.uniforms.uReveal.value = this.idleReveal;
-      this.swordMaterial.uniforms.uDissolve.value = 0;
-      this.swordMaterial.uniforms.uSlash.value = 0;
-      this.swordMaterial.uniforms.uOpacity.value = this.idleAlpha;
-      this.object.position.copy(this.idlePosition);
-      this.object.rotation.set(0, 0, this.idleRotation);
-      this.object.scale.setScalar(this.idleScale);
-      this.object.visible = true;
-      this.swordPoints.visible = true;
+      this.object.visible = false;
       return;
     }
 

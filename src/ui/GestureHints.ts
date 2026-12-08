@@ -10,8 +10,6 @@ import { GUIDE_ICONS } from './hintIcons';
 
 type ToastTimer = number | null;
 
-const PRIMARY_GESTURES = new Set<GuideGestureId>(['fist', 'open', 'push']);
-
 /**
  * 显眼的操作指南 + 可完全卸载的提示层。
  *
@@ -32,7 +30,6 @@ export class GestureHints {
   private toastElement: HTMLElement | null = null;
   private toastTimer: ToastTimer = null;
   private introShown = false;
-  private expanded = false;
 
   private theme: ThemeId = 'swords';
   private activeState: GestureStateId = 'idle';
@@ -223,7 +220,6 @@ export class GestureHints {
           <div class="gesture-guide__subtitle" data-guide-subtitle></div>
         </div>
         <div class="gesture-guide__grid" data-guide-grid></div>
-        <button class="gesture-guide__expand" data-guide-expand type="button" aria-expanded="false">全部手势</button>
         <div class="gesture-guide__active" data-guide-active></div>
       </div>
       <div class="gesture-guide__toast" role="status" aria-live="polite"></div>
@@ -237,19 +233,6 @@ export class GestureHints {
     this.toastElement = layer.querySelector('[data-guide-toast]');
     this.renderGuideContent();
     layer.classList.toggle('is-receded', this.handPresent);
-
-    layer.addEventListener('click', (event) => {
-      const target = event.target;
-
-      if (!(target instanceof Element)) {
-        return;
-      }
-
-      if (target.closest('[data-guide-expand]')) {
-        this.expanded = !this.expanded;
-        this.renderGuideContent();
-      }
-    });
 
     // 先以 opacity: 0 挂载，再进入可见状态，让指南有一次柔和的首次淡入。
     this.enterFrameA = requestAnimationFrame(() => {
@@ -286,10 +269,7 @@ export class GestureHints {
       return;
     }
 
-    existingGrid.innerHTML = (this.expanded
-      ? guide.items
-      : guide.items.filter((item) => PRIMARY_GESTURES.has(item.id))
-    )
+    existingGrid.innerHTML = guide.items
       .map(
         (item) => `
           <div class="gesture-guide__item" data-gesture="${item.id}">
@@ -316,13 +296,6 @@ export class GestureHints {
     this.updateFingerDetail();
     this.syncActiveClasses();
     this.updateActiveLabel();
-
-    const expand = this.layer.querySelector<HTMLElement>('[data-guide-expand]');
-
-    if (expand) {
-      expand.textContent = this.expanded ? '收起手势' : '全部手势';
-      expand.setAttribute('aria-expanded', String(this.expanded));
-    }
   }
 
   private syncActiveClasses(): void {
@@ -395,7 +368,7 @@ export class GestureHints {
       parts.length > 0
         ? parts.join('　')
         : this.pointerMode
-          ? '拖动指针 · 按住聚拢 · 滚动前推 · 停住观微'
+          ? '拖动指针 · 按住聚拢 · 滚动前推 · 右键拖动环绕'
           : '等待手势 · 手放入画面';
   }
 
@@ -433,8 +406,9 @@ function createToggle(): HTMLButtonElement {
   button.setAttribute('role', 'switch');
   button.setAttribute('aria-label', '操作提示');
   button.innerHTML =
-    '<span class="hint-toggle__icon" aria-hidden="true">?</span>' +
-    '<span class="hint-toggle__label">操作提示</span>';
+    '<span class="hint-toggle__text">操作提示</span>' +
+    '<span class="hint-toggle__track" aria-hidden="true">' +
+    '<span class="hint-toggle__thumb"></span></span>';
 
   return button;
 }

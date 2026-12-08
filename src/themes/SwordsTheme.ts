@@ -47,7 +47,6 @@ export class SwordsTheme implements ParticleTheme {
   private readonly qi: SwordQiLayer;
 
   private readonly lastCenter = new Vector3();
-  private readonly monumentPosition = new Vector3(0.78, -1.25, -2.2);
   private assembly = 1;
   private radiusScale = 1;
   private spinAngle = 0;
@@ -99,14 +98,6 @@ export class SwordsTheme implements ParticleTheme {
       view.pixelRatio,
       view.density,
       view.requestShake,
-    );
-    // 远景剑碑：给剑阵一个尺度参照，也让静止画面有“主角”。
-    this.giant.setIdleMonument(
-      1,
-      0.18,
-      this.monumentPosition,
-      0.66,
-      -0.52,
     );
     this.core = new SwordCoreLayer(view.pixelRatio, view.density);
     this.qi = new SwordQiLayer(view.density);
@@ -241,13 +232,6 @@ export class SwordsTheme implements ParticleTheme {
     );
 
     this.core.setState(context.focus, this.coreStrength * body, 1);
-    this.giant.setIdleMonument(
-      body,
-      0.18 * body,
-      this.monumentPosition,
-      0.66,
-      -0.52,
-    );
 
     this.formation.update(context);
     this.flock.update(context);

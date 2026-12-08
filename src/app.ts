@@ -18,7 +18,6 @@ import {
 } from './config';
 import { CameraPreview } from './camera/CameraPreview';
 import { CameraSource, CameraSourceError } from './camera/CameraSource';
-import { AudioDirector } from './audio/AudioDirector';
 import { ComboTracker } from './gesture/ComboTracker';
 import { HandStateEstimator } from './handTracking/handMetrics';
 import {
@@ -37,8 +36,6 @@ import { AttractDirector } from './ui/AttractDirector';
 import { ChapterCard } from './ui/ChapterCard';
 import { DebugHud, type DebugSnapshot } from './ui/DebugHud';
 import { GestureHints } from './ui/GestureHints';
-import { GestureReticle } from './ui/GestureReticle';
-import { SoundToggle } from './ui/SoundToggle';
 import { StartGate } from './ui/StartGate';
 import { readSafeAreaInsets } from './ui/safeArea';
 import { TopBar } from './ui/TopBar';
@@ -69,9 +66,7 @@ export class App {
   private readonly hud: DebugHud;
   private readonly topBar: TopBar;
   private readonly gestureHints: GestureHints;
-  private readonly reticle: GestureReticle;
   private readonly chapterCard: ChapterCard;
-  private readonly audio: AudioDirector;
   private combo: ComboTracker | null = null;
   private completionTimer: number | null = null;
 
@@ -108,6 +103,9 @@ export class App {
   private pointerPosition: Vec2 = { x: 0.5, y: 0.5 };
   private pointerActive = false;
   private pointerId: number | null = null;
+  private orbitPointerId: number | null = null;
+  private orbitLastX = 0;
+  private orbitLastY = 0;
   private pointerBound = false;
   private pointerHintUntil = 0;
   private pointerInteracted = false;
@@ -129,15 +127,6 @@ export class App {
     const hint = requireElement(root, '[data-hand-hint]');
     const topBarRoot = requireElement(root, '[data-top-bar]');
     const hintToggleSlot = requireElement(root, '[data-hint-toggle-slot]');
-    const soundToggleSlot = requireElement(root, '[data-sound-toggle-slot]');
-
-    this.audio = new AudioDirector();
-    new SoundToggle(soundToggleSlot, {
-      muted: this.audio.isMuted,
-      onToggle: (muted) => {
-        this.audio.setMuted(muted);
-      },
-    });
 
     this.cameraPreview = new CameraPreview(cameraHost);
     this.hud = new DebugHud(debug, hint);
@@ -171,7 +160,6 @@ export class App {
     );
     this.startGate = new StartGate(gate, {
       onStart: (mode) => {
-        this.audio.unlock();
         this.sceneMode = mode;
         saveSceneMode(mode);
         this.topBar.setMode(mode);
@@ -179,14 +167,12 @@ export class App {
         void this.startCamera();
       },
       onPointer: () => {
-        this.audio.unlock();
         this.enterPointerMode();
       },
       onPreviewTheme: (theme) => {
         this.previewTheme(theme);
       },
     });
-    this.reticle = new GestureReticle(this.stage);
     this.chapterCard = new ChapterCard(this.stage);
 
     this.stage.dataset.theme = this.themeId;
@@ -219,11 +205,6 @@ export class App {
               push: number;
               mode: string;
             };
-            lens: () => {
-              lens: number;
-              hold: number;
-              enabled: boolean;
-            } | null;
           };
         }
       ).__gpDebug = {
@@ -241,7 +222,6 @@ export class App {
           push: this.pointerPush,
           mode: this.mode,
         }),
-        lens: () => this.scene?.debugLens() ?? null,
       };
     }
   }
@@ -290,8 +270,6 @@ export class App {
     scene.setTheme(theme, true);
     scene.playAssembly(2.8);
     this.chapterCard.show(theme);
-    this.audio.setAct(theme);
-    this.audio.cue('chapter');
     this.combo = this.startGate.hasSeal(theme)
       ? null
       : new ComboTracker(theme, performance.now() / 1000);
@@ -307,7 +285,6 @@ export class App {
     }
 
     this.chapterCard.showSeal(theme);
-    this.audio.cue('seal');
 
     if (this.startGate.areSealsComplete()) {
       if (this.completionTimer !== null) {
@@ -393,7 +370,6 @@ export class App {
     this.startGate.setActiveTheme(this.themeId);
     this.startGate.setVisible(true);
     this.chapterCard.hide();
-    this.audio.setAct(null);
     this.combo = null;
     this.startAttract();
   }
@@ -427,6 +403,7 @@ export class App {
     try {
       const scene = this.ensureScene();
       scene.clearFocus();
+      scene.resetOrbit();
 
       await this.camera.start(this.cameraPreview.video);
 
@@ -649,7 +626,6 @@ export class App {
     this.lastGestureSnapshot = null;
     this.lastHintFingerCount = 0;
     this.chapterCard.hide();
-    this.audio.setAct(null);
     this.combo = null;
 
     if (this.completionTimer !== null) {
@@ -821,14 +797,6 @@ export class App {
       }
     }
 
-    if (snapshot.enteredPush) {
-      this.audio.cue('push');
-    }
-
-    if (snapshot.enteredSwipe) {
-      this.audio.cue('swipe');
-    }
-
     scene.setGesture(snapshot, {
       present: handVisible,
       openness,
@@ -854,26 +822,6 @@ export class App {
     } else if (fingerCount === 0) {
       this.lastHintFingerCount = 0;
     }
-
-    const reticlePoint =
-      this.mode === 'pointer' ? this.pointerPosition : primary?.fingertips.index;
-
-    this.reticle.update({
-      x: reticlePoint?.x ?? 0.5,
-      y: reticlePoint?.y ?? 0.5,
-      present:
-        handVisible &&
-        !this.chapterCard.isVisible &&
-        !scene.isLensActive(),
-      fist,
-      openness,
-      push: snapshot.push,
-      state: snapshot.state,
-      pointer: this.mode === 'pointer',
-      deltaSeconds,
-    });
-
-    scene.setLensEnabled(!this.chapterCard.isVisible);
 
     // 指针模式下即使不移动，也保留最后一次位置，观微镜才能“停住”触发。
     if (this.mode === 'pointer' && this.pointerInteracted) {
@@ -959,7 +907,7 @@ export class App {
     if (this.mode === 'pointer') {
       this.hud.setHint(
         now < this.pointerHintUntil
-          ? '拖动指针 · 按住聚拢 · 滚动前推 · 数字键 1–5 切换 · 停住观微'
+          ? '拖动指针 · 按住聚拢 · 滚动前推 · 右键拖动环绕 · 数字键 1–5 切换'
           : null,
       );
       return;
@@ -1022,6 +970,15 @@ export class App {
       return;
     }
 
+    if (event.pointerType === 'mouse' && event.button === 2) {
+      event.preventDefault();
+      this.orbitPointerId = event.pointerId;
+      this.orbitLastX = event.clientX;
+      this.orbitLastY = event.clientY;
+      this.stage.setPointerCapture?.(event.pointerId);
+      return;
+    }
+
     if (event.pointerType === 'mouse' && event.button !== 0) {
       return;
     }
@@ -1073,6 +1030,18 @@ export class App {
     }
 
     if (
+      this.orbitPointerId !== null &&
+      event.pointerId === this.orbitPointerId
+    ) {
+      const dx = event.clientX - this.orbitLastX;
+      const dy = event.clientY - this.orbitLastY;
+      this.orbitLastX = event.clientX;
+      this.orbitLastY = event.clientY;
+      this.scene?.orbitBy(dx, dy);
+      return;
+    }
+
+    if (
       event.pointerType === 'mouse' ||
       (this.pointerActive && event.pointerId === this.pointerId)
     ) {
@@ -1081,6 +1050,19 @@ export class App {
   };
 
   private readonly onPointerUp = (event: PointerEvent): void => {
+    if (
+      this.orbitPointerId !== null &&
+      event.pointerId === this.orbitPointerId
+    ) {
+      this.orbitPointerId = null;
+
+      if (this.stage.hasPointerCapture?.(event.pointerId)) {
+        this.stage.releasePointerCapture(event.pointerId);
+      }
+
+      return;
+    }
+
     if (this.pointerId !== null && event.pointerId !== this.pointerId) {
       return;
     }
@@ -1145,8 +1127,6 @@ export class App {
   };
 
   private readonly handleVisibilityChange = (): void => {
-    this.audio.setSuspended(document.hidden);
-
     if (document.hidden) {
       this.pauseForVisibility();
       return;
@@ -1176,6 +1156,7 @@ export class App {
 
     this.pointerActive = false;
     this.pointerId = null;
+    this.orbitPointerId = null;
     this.pointerPressed = false;
     this.pointerReleaseUntil = 0;
     this.pointerSpeed = 0;

@@ -91,8 +91,9 @@ export class BackdropLayer implements ParticleLayer {
 
   resize(aspect: number, _pixelRatio: number): void {
     const distance = this.cameraZ + 10;
-    this.height = 2 * this.tanHalfFov * distance * 1.42;
-    this.width = this.height * aspect * 1.16;
+    // 环绕时背景板会跟着转，留足余量避免露出黑边。
+    this.height = 2 * this.tanHalfFov * distance * 3.2;
+    this.width = this.height * aspect * 2.6;
     this.object.scale.set(this.width, this.height, 1);
     this.material.uniforms.uAspect.value = aspect;
   }

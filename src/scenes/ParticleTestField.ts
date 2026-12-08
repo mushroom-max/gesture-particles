@@ -94,12 +94,6 @@ export class ParticleTestField {
   private readonly trailCool = new THREE.Color('#6f86c8');
   private readonly trailCoolBase = new THREE.Color('#6f86c8');
 
-  private lens = 0;
-  private lensHold = 0;
-  private lensEnabled = true;
-  private readonly lensCenter = new THREE.Vector2(0.5, 0.5);
-  private readonly lensProjected = new THREE.Vector3();
-
   private gradingCurrent: ThemeGrading = { ...DEFAULT_GRADING };
   private gradingTarget: ThemeGrading = { ...DEFAULT_GRADING };
   private readonly flashColor = new THREE.Color(DEFAULT_GRADING.accent);
@@ -126,6 +120,10 @@ export class ParticleTestField {
   private readonly cameraBase = new THREE.Vector3(0, 0, CAMERA_Z);
 
   private time = 0;
+  private orbitYaw = 0;
+  private orbitPitch = 0;
+  private orbitTargetYaw = 0;
+  private orbitTargetPitch = 0;
   private aspect = 1;
   private pixelRatio = 1;
   private viewportWidth = 1;
@@ -261,12 +259,6 @@ export class ParticleTestField {
           uGrain: { value: 0.012 },
           uFlash: { value: 0 },
           uFlashColor: { value: new THREE.Color('#ffe3b2') },
-          uLens: { value: 0 },
-          uLensCenter: { value: new THREE.Vector2(0.5, 0.5) },
-          uLensRadius: { value: 0.12 },
-          uLensZoom: { value: 1.7 },
-          uLensAspect: { value: 1 },
-          uLensColor: { value: new THREE.Color('#ffe3b2') },
         },
         vertexShader: `
           varying vec2 vUv;
@@ -283,12 +275,6 @@ export class ParticleTestField {
           uniform float uGrain;
           uniform float uFlash;
           uniform vec3 uFlashColor;
-          uniform float uLens;
-          uniform vec2 uLensCenter;
-          uniform float uLensRadius;
-          uniform float uLensZoom;
-          uniform float uLensAspect;
-          uniform vec3 uLensColor;
           varying vec2 vUv;
 
           float hash12(vec2 p) {
@@ -309,27 +295,6 @@ export class ParticleTestField {
             float blue = texture2D(tDiffuse, vUv - offset).b;
 
             vec3 color = vec3(red, base.g, blue);
-
-            // 停住时出现的观微镜：圆心附近按 1/uLensZoom 放大，
-            // 只做屏幕空间采样，不改变任何粒子位置。
-            vec2 lensDelta = vUv - uLensCenter;
-            float lensDistance = length(
-              vec2(lensDelta.x * uLensAspect, lensDelta.y)
-            );
-            float lensMask =
-              1.0 - smoothstep(uLensRadius * 0.82, uLensRadius, lensDistance);
-            vec2 lensUv = clamp(
-              uLensCenter + lensDelta / uLensZoom,
-              vec2(0.0),
-              vec2(1.0)
-            );
-            vec3 lensColor = texture2D(tDiffuse, lensUv).rgb;
-            color = mix(color, lensColor, lensMask * uLens);
-
-            float lensRim =
-              smoothstep(uLensRadius * 0.9, uLensRadius, lensDistance) *
-              (1.0 - smoothstep(uLensRadius, uLensRadius * 1.05, lensDistance));
-            color += uLensColor * lensRim * uLens * 0.3;
 
             float vignette = 1.0 - smoothstep(0.34, 0.82, radius);
             color *= mix(1.0, vignette, uVignette);
@@ -399,14 +364,6 @@ export class ParticleTestField {
       assembly: this.assembly,
       elapsed: this.assemblyElapsed,
       duration: this.assemblyDuration,
-    };
-  }
-
-  debugLens(): { lens: number; hold: number; enabled: boolean } {
-    return {
-      lens: this.lens,
-      hold: this.lensHold,
-      enabled: this.lensEnabled,
     };
   }
 
@@ -593,8 +550,9 @@ export class ParticleTestField {
     const now = performance.now() / 1000;
     this.time += delta;
 
-    // 先推进调色，再让镜头和主题使用这一帧的值，避免切幕后镜头跳一下。
+    // 先推进调色和环绕，再让镜头和主题使用这一帧的值，避免切幕后跳一下。
     this.updateGrading(delta);
+    this.updateOrbit(delta);
 
     if (this.assembly < 1) {
       this.assemblyElapsed += delta;
@@ -625,7 +583,6 @@ export class ParticleTestField {
     );
 
     this.updateCamera(delta);
-    this.updateLens(delta, focusActive);
     this.fieldScaleCurrent = expSmooth(
       this.fieldScaleCurrent,
       this.modeFieldScale(),
@@ -1031,48 +988,8 @@ export class ParticleTestField {
     uniforms.uGrain.value = grading.grain;
     uniforms.uFlash.value = this.flash;
     (uniforms.uFlashColor.value as THREE.Color).copy(this.flashColor);
-    (uniforms.uLensColor.value as THREE.Color).copy(this.trailHot);
 
     this.syncTrailPalette();
-  }
-
-  /** 停住 1.1 秒后浮出的观微镜；移动或进入章节卡时立即退场。 */
-  setLensEnabled(enabled: boolean): void {
-    this.lensEnabled = enabled;
-
-    if (!enabled) {
-      this.lensHold = 0;
-    }
-  }
-
-  isLensActive(): boolean {
-    return this.lens > 0.35;
-  }
-
-  private updateLens(delta: number, focusActive: boolean): void {
-    const speed = this.focusVelocity.length();
-    const still = focusActive && this.lensEnabled && speed < 0.55;
-
-    this.lensHold = still
-      ? Math.min(1.6, this.lensHold + delta)
-      : Math.max(0, this.lensHold - delta * 5);
-
-    const target = this.lensHold > 1.1 ? 1 : 0;
-    this.lens = expSmooth(this.lens, target, delta, 0.18);
-
-    this.camera.updateMatrixWorld();
-    this.lensProjected.copy(this.focus).project(this.camera);
-
-    const targetX = clamp(this.lensProjected.x * 0.5 + 0.5, 0.08, 0.92);
-    const targetY = clamp(this.lensProjected.y * 0.5 + 0.5, 0.12, 0.88);
-    const follow = 1 - Math.exp(-delta / 0.08);
-    this.lensCenter.x += (targetX - this.lensCenter.x) * follow;
-    this.lensCenter.y += (targetY - this.lensCenter.y) * follow;
-
-    const uniforms = this.cinematicPass.uniforms;
-    uniforms.uLens.value = this.lens;
-    (uniforms.uLensCenter.value as THREE.Vector2).copy(this.lensCenter);
-    uniforms.uLensAspect.value = this.aspect;
   }
 
   private syncTrailPalette(): void {
@@ -1157,6 +1074,37 @@ export class ParticleTestField {
     }
   }
 
+  /** 右键拖动时像转动手里的地球仪一样环绕整片粒子场。 */
+  orbitBy(deltaX: number, deltaY: number): void {
+    this.orbitTargetYaw = clamp(
+      this.orbitTargetYaw - deltaX * 0.006,
+      -1.15,
+      1.15,
+    );
+    this.orbitTargetPitch = clamp(
+      this.orbitTargetPitch + deltaY * 0.0045,
+      -0.55,
+      0.55,
+    );
+  }
+
+  resetOrbit(): void {
+    this.orbitYaw = 0;
+    this.orbitPitch = 0;
+    this.orbitTargetYaw = 0;
+    this.orbitTargetPitch = 0;
+  }
+
+  private updateOrbit(delta: number): void {
+    this.orbitYaw = expSmooth(this.orbitYaw, this.orbitTargetYaw, delta, 0.12);
+    this.orbitPitch = expSmooth(
+      this.orbitPitch,
+      this.orbitTargetPitch,
+      delta,
+      0.12,
+    );
+  }
+
   private applyGroupTransform(
     group: THREE.Group,
     scale: number,
@@ -1169,6 +1117,7 @@ export class ParticleTestField {
       origin.y * (1 - scale),
       origin.z * (1 - scale) + zOffset,
     );
+    group.rotation.set(this.orbitPitch, this.orbitYaw, 0);
   }
 
   private modeFieldScale(): number {
