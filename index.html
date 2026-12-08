@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#05070c" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="format-detection" content="telephone=no" />
+    <meta
+      name="description"
+      content="用手势驱动万剑归宗、万物复苏与星际穿越的本地微粒子体验。摄像头识别全部在浏览器本地完成。"
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Gesture Particles" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:title" content="手势微粒子 · Gesture Particles" />
+    <meta
+      property="og:description"
+      content="用手势驱动万剑归宗、万物复苏与星际穿越的本地微粒子体验。摄像头识别全部在浏览器本地完成。"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="手势微粒子 · Gesture Particles" />
+    <meta
+      name="twitter:description"
+      content="用手势驱动万剑归宗、万物复苏与星际穿越的本地微粒子体验。摄像头识别全部在浏览器本地完成。"
+    />
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+    <title>手势微粒子 · Gesture Particles</title>
+  </head>
+  <body>
+    <div id="app">
+      <main class="stage" data-stage data-theme="swords">
+        <div class="camera-layer" data-camera-layer></div>
+        <div class="veil" aria-hidden="true"></div>
+        <div class="scene-layer" data-scene-layer></div>
+
+        <header class="top-bar" data-top-bar hidden>
+          <div
+            class="mode-tabs"
+            data-mode-tabs
+            role="group"
+            aria-label="场景模式"
+          ></div>
+          <div
+            class="theme-picker"
+            data-theme-picker
+            role="group"
+            aria-label="主题"
+          ></div>
+          <div
+            class="quality-picker"
+            data-quality-picker
+            role="group"
+            aria-label="画质"
+          ></div>
+          <div class="hint-toggle-slot" data-hint-toggle-slot></div>
+          <div class="sound-toggle-slot" data-sound-toggle-slot></div>
+        </header>
+
+        <p class="hand-hint" data-hand-hint aria-live="polite" hidden></p>
+        <p class="orientation-hint" data-orientation-hint>
+          横屏体验更佳
+        </p>
+        <pre class="debug-hud" data-debug-hud aria-hidden="true" hidden></pre>
+
+        <section class="gate" data-gate data-screen="start" aria-label="开场">
+          <div class="gate__scrim" aria-hidden="true"></div>
+          <div class="gate__inner">
+            <div class="gate__intro">
+              <p class="gate__eyebrow" data-gate-eyebrow>GESTURE PARTICLES</p>
+              <h1 class="gate__title" data-gate-title>
+                用手，<br />扰动一片微光
+              </h1>
+              <p class="gate__copy" data-gate-copy>
+                三种东方意象，用一双手调度。摄像头画面仅在本地推理，不会上传。
+              </p>
+            </div>
+
+            <div
+              class="gate__acts"
+              data-gate-acts
+              role="group"
+              aria-label="选择开场"
+            ></div>
+
+            <div class="gate__seals" data-gate-seals></div>
+
+            <p
+              class="gate__status"
+              data-gate-status
+              role="status"
+              aria-live="polite"
+              hidden
+            ></p>
+
+            <div class="gate__actions" data-actions-start>
+              <button
+                class="button button--primary"
+                type="button"
+                data-action="start"
+              >
+                进入 3D 世界
+              </button>
+              <div class="gate__sub-actions">
+                <button
+                  class="button button--ghost"
+                  type="button"
+                  data-action="live"
+                >
+                  叠加现实
+                </button>
+                <button
+                  class="button button--text"
+                  type="button"
+                  data-action="pointer"
+                >
+                  没有摄像头 · 用指针
+                </button>
+              </div>
+            </div>
+
+            <div class="gate__actions" data-actions-error hidden>
+              <button
+                class="button button--primary"
+                type="button"
+                data-action="start"
+              >
+                重新连接
+              </button>
+              <button
+                class="button button--ghost"
+                type="button"
+                data-action="pointer"
+              >
+                改用指针模式
+              </button>
+            </div>
+
+            <footer class="gate__foot">
+              <span data-gate-privacy>
+                所有识别都在浏览器本地完成，画面不会上传。
+              </span>
+              <span class="gate__meta">THREE.JS · MEDIAPIPE · 本地推理</span>
+            </footer>
+          </div>
+        </section>
+      </main>
+    </div>
+
+    <noscript>
+      <p class="noscript">需要启用 JavaScript 才能运行。</p>
+    </noscript>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

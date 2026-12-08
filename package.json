@@ -1,0 +1,34 @@
+{
+  "name": "gesture-particles",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A browser-based hand-gesture particle experience in three Eastern acts, built with Three.js and MediaPipe.",
+  "license": "MIT",
+  "keywords": [
+    "three.js",
+    "mediapipe",
+    "hand-tracking",
+    "generative-art",
+    "interactive",
+    "webgl"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.3.0",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.1"
+  }
+}
