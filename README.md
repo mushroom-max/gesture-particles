@@ -8,6 +8,7 @@
 [![Three.js](https://img.shields.io/badge/three.js-0.187-000000?style=flat-square&logo=three.js)](https://threejs.org/)
 [![MediaPipe](https://img.shields.io/badge/MediaPipe-HandLandmarker-0097a7?style=flat-square)](https://ai.google.dev/edge/mediapipe/solutions/vision/hand_landmarker)
 [![License](https://img.shields.io/badge/license-MIT-d9a441?style=flat-square)](LICENSE)
+[![CI](https://github.com/mushroom-max/gesture-particles/actions/workflows/ci.yml/badge.svg)](https://github.com/mushroom-max/gesture-particles/actions/workflows/ci.yml)
 
 </div>
 
